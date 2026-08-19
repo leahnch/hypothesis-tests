@@ -1,0 +1,345 @@
+---
+title: "Hypothesis testing problems"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    fig_caption: yes
+    number_sections: yes
+    self_contained: yes
+    theme: flatly
+    css: 
+      - https://use.fontawesome.com/releases/v5.0.6/css/all.css
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    code_folding: show
+---
+
+<style>
+h2 { /* Header 2 */
+    font-size: 22px
+}
+</style>
+
+
+Rounding: 3 decimal digits 
+
+# Tire design improvement
+An automotive engineer wants to determine whether a new type of tire provides better vehicle braking deceleration (in metres per second squared, m/s2) compared to the standard tire. 
+Twenty vehicles are randomly selected from the production line. Each vehicle is tested twice: once with the new tire (test.A) and once with the standard tire (test.B). The paired results (New Tire vs 
+Standard Tire) are shown below:
+
+Load data 
+
+```{r}
+test.A = c(5.90, 5.26, 2.97, 7.15, 10.06, 11.87, 1.94, 6.27, 6.81, 4.08, 8.13, 15.18, 8.82, 3.87, 5.23, 11.29, 7.92, 12.82, 7.20, 10.03)
+test.B = c(6.07, 4.89, 2.92, 7.00, 9.99, 11.70, 1.94, 5.86, 6.95, 4.03, 7.76,15.02, 9.08, 3.73, 4.88, 10.81, 8.05, 12.96, 7.10, 10.07)
+diff = test.A - test.B
+```
+
+## Parameter and hypotheses
+
+The parameter to be tested is the mean deceleration difference between the 2 paired samples. We want to check if mean deceleration value of the new tire sample is significantly greater than the mean of the standard tire sample in each pair.
+
+With $\mu_{diff}=\mu_A-\mu_B$:  
+
+Null hypothesis: $H_0: \mu_{diff}=0$ - the population mean difference between new tire and standard tire deceleration is zero.
+
+Alternative hypothesis: $H_1: \mu_{diff}>0$ - the population mean difference between new tire and standard tire deceleration is greater than 0, or the population mean deceleration of new tire is greater than that of standard tuire.
+
+## Test choice
+
+Because the dataset involves 2 samples obtained from the same set of objects (vehicles) - the appropriate test to be used is a paired T-test - which is one-sample T-test on the difference between 2 sample means $\mu_{diff}$. By analyzing the difference, we eliminate the influence of other factors dependent on specific vehicles and focus solely on the effect of the tire type.
+
+Besides, because we don't know population standard deviation in this case, T-test is a more suitable choice than Z-test.
+
+## Assumptions
+
+1. Independence: the vehicles are randomly selected from the production line - so it is sensible to assume independence among the vehicles chosen for the test.
+
+2. The mean difference follows normal distribution: 
+
+```{r}
+print(diff)
+length(diff)
+```
+```{r}
+# Histogram of differences 
+hist(diff, col="orange", main ="Histogram of differences", xlab="Difference (test.A-test.B)", breaks=10, freq=F)
+```
+The histogram doesn't show extreme skewness though data appears to have multiple modes. However, the dataset is rather small with just 20 data points and histogram can behave unexpectedly and become less reliable with such a small sample size.
+
+```{r}
+# Boxplot of differences 
+boxplot(diff, main="Boxplot of differences", ylab="Difference (test.A-test.B)")
+```
+The boxplot appears to be reasonablt symmetric, with the median line at the center of the box and whiskers of similar length. There are no obvious outliers either. 
+
+```{r}
+# QQ plot of differences
+qqnorm(diff, main="QQ plot of differences")
+qqline(diff)
+
+# QQ plot of test.A
+qqnorm(test.A, main="QQ plot of test.A")
+qqline(test.A)
+
+# QQ plot of test.B
+qqnorm(test.B, main="QQ plot of test.B")
+qqline(test.B)
+```
+The QQ plot of differences shows the points mostly following the line, despite some deviations at the tails. The QQ plots of 2 samples look fairly normal though.
+
+In conclusion: For sample size of 20, QQ plots and the difference box plot shows convincing evidence that the difference data follows normal distribution.
+
+## Test statistic
+
+```{r}
+mean_diff=round(mean(diff),3) # sample mean 
+sd_diff=round(sd(diff),3) # sample standard deviation - estimated population SD
+n=length(diff) #sample size 
+se_diff=round(sd(diff)/sqrt(n),3) # sample standard error 
+
+t_observed=round((mean_diff-0)/se_diff,3) # t statistic 
+p_value=round(pt(t_observed, df=n-1,lower.tail = F),3) # one-sided p-value
+
+print(paste("Sample mean of differences X_bar:", mean_diff))
+print(paste("Sample standard deviation of differences s:", sd_diff))
+print(paste("Sample size n:", n))
+print(paste("Observed test statistic t:", t_observed))
+print(paste("Test statistic's p-value:", p_value))
+```
+
+Double checking using `t.test`:
+
+```{r}
+t.test(diff,alternative="greater")
+```
+
+Because our differences data is normally distributed and a t-test can be performed on such data, the t-statistic of samples drawn from differences data shall follow Student's t distribution and we can calculate the probability - or p-value - of the t-statistic being equal to or more extreme than the observed t-statistic. The observed test statistic is $T=2.062$ and p-value of this test statistic is 0.027, that means the chance of getting a test statistic equivalent to or higher (one-sided test) than this value is 2.7%.
+
+Using the significance level $\alpha=5%$ - we can reject the null hypothesis if the p-value of the sample's test statistic is less than 0.05. 
+
+```{r}
+round(qt(0.95,df=n-1),3)
+```
+In other words, we can reject the null hypothesis if the $T>1.729$ - the critical region of rejection.
+
+
+##Conclusion
+
+With $T=2.062$ falling into the critical region of rejection $T>1.729$: The sample mean difference is significantly greater than 0 at the 5% level of significance and we can reject the null hypothesis.
+
+## Surrogate box simulation
+
+We can simulate a sampling process of a box with similar content to our observed difference data using a `for` loop and store all t-statistics obtained from each sample drawn from the surrogate box in `T.stats.bstr` as below:
+
+```{r}
+# Creating a surrogate box
+box.bstr = sort(diff)
+box.bstr
+```
+```{r}
+# Set up
+mu=mean(box.bstr) # true population mean
+T.stats.bstr=0 # initializing T.stats.bstr variable
+
+# Repeatedly sampling from the surrogate box, then calculate the t-statistic of each sample
+set.seed(50)
+for (i in 1:10000) {
+  x = sample(box.bstr, size=n, replace=T)
+  x_bar = mean(x)
+  s = sqrt(mean(x^2)-x_bar^2)
+  T.stats.bstr[i]=(x_bar - mu)/(s/sqrt(n))
+}
+
+# Plotting the simulated t-statistics
+range.bstr=range(T.stats.bstr)
+br=seq(from=range.bstr[1], to=range.bstr[2], length.out=30)
+hist(T.stats.bstr, breaks=br, freq=F)
+curve(dt(x, df=n-1), add=T, col="red")
+```
+
+From this bootstrap simulation, we can see that the test statistics follow Student's t distribution (red line) - consistent with our assumption used for the t-test above.
+
+## p-value using the simulated test statistic distribution 
+
+```{r}
+p_value_bstr = round(mean(T.stats.bstr >= t_observed),3)
+print(paste("P-value based on simulated test statistics:", p_value_bstr))
+```
+Comparing this boostrap p-value of 0.027 and the p-value calculated using `pt()` of 0.027 - they are idential (with rounding).
+
+# Teaching methods comparison
+A school administrator is investigating whether a new online tutoring program leads to a difference in student performance compared to a traditional in-person tutoring method. Students are 
+randomly assigned to two groups: Group A (Online Tutoring) and Group B (In-Person Tutoring). The normalised student performance indicators for these two groups are shown as follows.
+
+Load data:
+
+```{r}
+group.A = c(5.54, 4.41, 6.35, 5.04, 7.33, 6.47, 4.08, 6.00, 7.39, 5.53, 1.54, 6.16,4.23, 2.36, 5.09, 5.10, 5.33, 3.75, 6.49, 2.13, 5.44, 7.74, 3.80) 
+group.B = c(4.31, 6.20, 5.25, 2.14, 3.26, 1.47, 2.24, 4.20, 3.56, 3.68, 7.02, 2.94,5.49, 3.37, 4.59, 3.05, 5.24)
+
+length(group.A)
+length(group.B)
+```
+
+
+## Hypotheses
+
+The parameters used are the population means of performance indicator $\mu_A, \mu_B$ because we want to evaluate the impact of the new tutoring program compared to the traditional approach in terms of the student performance indicator provided.
+
+Null hypothesis $H_0$: $\mu_A=\mu_B$ - there is no difference in the means of performance indicators between the 2 student groups.
+
+Alternative hypothesis $H_1$: $\mu_A \neq \mu_B$ - there is a difference in the means of performance indicators between the 2 student groups.
+
+## Normal distribution checks
+
+```{r}
+par(mfrow=c(1,2))
+qqnorm(group.A, main="QQ Plot for Group A - Online")
+qqline(group.A)
+qqnorm(group.B, main="QQ Plot for Group B - In-person")
+qqline(group.B)
+```
+
+The QQ plots show decent evidence that both groups have normally distributed data. 
+
+```{r}
+round(sd(group.A),3)
+round(sd(group.B),3)
+```
+The standard deviations in 2 groups are similar, we can assume a common variation across 2 populations.
+
+Thus 2-sample t-test can be used to evaluate the null hypothesis.
+
+## Test statistic
+The formula for the t-statistic of the classical two-sample t-test is: $$T = \frac{\bar{X} - \bar{Y}}{\hat{\sigma}_p \sqrt{\frac{1}{m} + \frac{1}{n}}}$$
+
+in which: $$\hat{\sigma}_p=\sqrt{\frac{(m-1)\hat{\sigma}_X^2+(n-1)\hat{\sigma}_Y^2}{m+n-2}}$$
+
+The observed test statistic in this case is:
+
+```{r}
+m=length(group.A)
+n=length(group.B)
+df=m+n-2
+
+print(paste("Size of group.A sample: m =",m))
+print(paste("Size of group.B sample: n =",n))
+print(paste("Degrees of freedom: df =",df))
+```
+```{r}
+# Calculate the pooled standard deviation
+sighat_p = round(sqrt(( (m-1)*sd(group.A)^2 + (n-1)*sd(group.B)^2 ) / df),3)
+
+print(paste("Pooled standard deviation: sighat_p =",sighat_p))
+```
+
+```{r}
+# Calculate the standard error 
+sehat_p = round(sighat_p*sqrt(1/m+1/n),3)
+
+print(paste("Pooled standard error: sehat_p =",sehat_p))
+```
+
+```{r}
+# Calculate the t-statistic 
+t_ab = round((mean(group.A) - mean(group.B))/sehat_p,3)
+
+print(paste("T-statistic: T =",t_ab))
+```
+
+## Critical region of rejection
+
+```{r}
+c = round(qt(0.975, df=m+n-2),3)
+c
+```
+At 5% level of significance for a two-sided test t-test at df=38, the critical region for rejection is: $|T|>2.024$.
+
+Because our observed t-statistic of 2.164 falls into this region for rejection, we can reject $H_0$ and conclude that there is a difference between the performance means of 2 student groups.
+
+## Welch test using R
+
+```{r}
+t.test(group.A,group.B)
+```
+
+The different estimated SE results in slightly different test statistics: traditional two-sample t-test produces $T=2.164$ whereas the Welch test produces $T=2.196$ - though both p-values are inside the critical region of rejection, and thus, leads to the rejection of $H_0$.
+
+# Device preferences across age groups
+The table below shows the number of individuals in each of four age groups (under 18, 18–29, 30–49, 50+) who prefer one of three device types: laptop, desktop, or tablet. The 
+data comes from a survey on technology usage preferences. We are interested in testing whether device preference (laptop, desktop, or tablet) is independent of age 
+group. 
+
+Loading data:
+
+```{r}
+a.under18 = c(12,6,12)
+a.18t29 = c(14,10,6)
+a.30t49 = c(16,12,12)
+a.50above = c(8,16,6)
+Oij = rbind(a.under18, a.18t29, a.30t49, a.50above)
+colnames(Oij) = c("Laptop", "Desktop", "Tablet")
+Oij
+```
+
+
+## Hypotheses
+
+Null hypothesis $H_0$: Age and Device preference are independent, there is no association between age and device preference.
+
+Alternative hypothesis $H_1$: Age and Device preference are dependent, there is an association between age and device preference.
+
+## Table of expected frequency 
+
+```{r}
+# Calculate the row and column sub-totals, and the grandtotal
+R_total = apply(Oij,1,sum)
+C_total = apply(Oij,2,sum)
+grand_total = sum(Oij)
+
+R_total
+C_total
+grand_total
+```
+
+```{r}
+# Calculate table of expected frequency 
+Eij = round(outer(R_total,C_total)/grand_total,3)
+Eij
+```
+
+
+## Assumptions for Chi-squared test 
+
+To ensure the sample size is sufficient for Chi-squared test, each cell in the expected frequency table must be at least 5. According to the result shown in the previous step, our sample satisfies this condition as the smallest value in a cell is 8.308.
+
+## Test statistic 
+
+Pearson's statistic T is calculated as below:
+
+```{r}
+# Calculate test statistic
+t_pearson = round(sum( (Oij-Eij)^2/Eij ),3)
+t_pearson
+```
+
+## Critical region of rejection & Conclusion
+
+```{r}
+# Calculate degrees of freedom 
+df_chisq = (length(R_total)-1) * (length(C_total)-1)
+df_chisq
+```
+
+```{r}
+# Calculate critical region of rejection 
+c_chisq = round(qchisq(0.95, df=df_chisq),3)
+c_chisq
+```
+That means a test statistic greater than 12.592 can lead to rejection of $H_0$ with 5% level of significance. Thus, given our observed test statistic is 9.895, we can not reject $H_0$ - which means age and device preference are independent. 
+
+
+

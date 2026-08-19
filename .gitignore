@@ -1,0 +1,13 @@
+# R
+.Rhistory
+.RData
+.Rproj.user/
+*.Rproj
+
+# OS
+.DS_Store
+Thumbs.db
+
+# knitr intermediate files (html is self-contained, these are not needed)
+*_files/
+*_cache/
